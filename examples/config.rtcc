@@ -1,0 +1,63 @@
+// === Directory Configuration ===
+priv const cfg.basedir: string = "/rtorrent/";
+priv const cfg.notstring: string = 3;
+priv const cfg.download: string = cat(cfg.basedir, "download/");
+priv const cfg.session: string = cat(cfg.basedir, "session/");
+priv const cfg.watch: string = cat(cfg.basedir, "watch/");
+priv const foo.bar: string = cat("foo", "bar");
+
+// === Network Configuration ===
+network.port_range.set("50000-50000");
+network.port_random.set(false);
+protocol.pex.set(false);
+throttle.global_down.max_rate.set_kb(10000);
+throttle.global_up.max_rate.set_kb(5000);
+
+session.path.set(cfg.session);
+directory.default.set(cfg.download);
+
+// === Watch Directories ===
+#[schedule(delay = 10, interval = 10)]
+priv fn watch_start() -> void {
+    load.start_verbose(cat(cfg.watch, "*.torrent"));
+}
+
+// === Move on Completion ===
+#[on(event.download.finished)]
+priv fn move_completed(dl: Download) -> void {
+    let target: string = cat("/data/complete/", dl.custom1());
+    execute.throw("mkdir", "-p", target);
+    if dl.is_multi_file() {
+        execute.throw("mv", dl.base_path(), target);
+    } else {
+        execute.throw("mv", cat(dl.directory(), "/", dl.name()), target);
+    };
+    dl.directory.set(target);
+    dl.save_full_session();
+    forward_reference();
+}
+
+// === Ratio Management ===
+#[schedule(delay = 120, interval = 300)]
+priv fn ratio_check() -> void {
+    view("seeding").each |dl: Download| {
+        if dl.complete() && dl.ratio() > 200 {
+            dl.stop();
+        }
+    };
+}
+
+priv fn forward_reference(dl: Download) -> void {
+    dl.save_full_session();
+}
+
+// === Iterating a download's children ===
+// `view(...)` iterates a download view; `dl.files()/.peers()/.trackers()`
+// iterate the children of the current download (their hash is threaded
+// automatically as the multicall target). `.filter(...)` narrows the set.
+#[on(event.download.finished)]
+priv fn dedupe_files(dl: Download) -> void {
+    dl.files().filter("*.nfo").each |f: File| {
+        f.priority.set(0);
+    };
+}

@@ -1,0 +1,25 @@
+method.insert = __rtcc_anon_1, simple|private, "branch = \"(and, (d.complete), (greater, (d.ratio), 200))\", d.stop="
+
+method.insert = cfg.basedir, private|const|string, "/rtorrent/"
+method.insert = cfg.notstring, private|const|string, 3
+method.insert = cfg.download, private|const|string, (cat, (cfg.basedir), "download/")
+method.insert = cfg.session, private|const|string, (cat, (cfg.basedir), "session/")
+method.insert = cfg.watch, private|const|string, (cat, (cfg.basedir), "watch/")
+method.insert = foo.bar, private|const|string, (cat, "foo", "bar")
+network.port_range.set = 50000-50000
+network.port_random.set = 0
+protocol.pex.set = 0
+throttle.global_down.max_rate.set_kb = 10000
+throttle.global_up.max_rate.set_kb = 5000
+session.path.set = (cfg.session)
+directory.default.set = (cfg.download)
+method.insert = watch_start, simple|private, "load.start_verbose = (cat, (cfg.watch), \"*.torrent\")"
+schedule2 = watch_start, 10, 10, "watch_start="
+method.insert = move_completed, simple|private, "execute.throw = mkdir, -p, (cat, \"/data/complete/\", (d.custom1)) ; branch = d.is_multi_file=, \"execute.throw = mv, (d.base_path), (cat, \\\"/data/complete/\\\", (d.custom1))\", \"execute.throw = mv, (cat, (d.directory), \\\"/\\\", (d.name)), (cat, \\\"/data/complete/\\\", (d.custom1))\" ; d.directory.set = (cat, \"/data/complete/\", (d.custom1)) ; d.save_full_session= ; forward_reference="
+method.set_key = event.download.finished, move_completed, "move_completed="
+method.insert = ratio_check, simple|private, "d.multicall2 = seeding, __rtcc_anon_1="
+schedule2 = ratio_check, 120, 300, "ratio_check="
+method.insert = forward_reference, simple|private, "d.save_full_session="
+method.insert = dedupe_files, simple|private, "f.multicall = $d.hash=, *.nfo, f.priority.set=0"
+method.set_key = event.download.finished, dedupe_files, "dedupe_files="
+
